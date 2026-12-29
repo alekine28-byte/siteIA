@@ -1,126 +1,234 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gerador de Vídeos com IA</title>
   <style>
-    body { font-family: Arial, sans-serif; background: #121212; color: white; text-align: center; padding: 30px; }
-    .caixa { max-width: 650px; margin: auto; background: #1e1e1e; padding: 25px; border-radius: 12px; }
-    input, button { padding: 12px; font-size: 15px; border-radius: 8px; border: none; margin: 8px 0; }
-    input { width: 95%; background: #2c2c2c; color: white; }
-    button { width: 100%; background: #6200ee; color: white; cursor: pointer; font-weight: bold; }
-    button:disabled { background: #555; cursor: not-allowed; }
-    #status { margin-top: 15px; color: #bbb; font-size: 14px; }
-    video { margin-top: 20px; width: 100%; border-radius: 10px; display: none; }
-    small { color: #888; display: block; margin-bottom: 10px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+      min-height: 100vh;
+    }
+    .container {
+      width: 100%;
+      max-width: 680px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      padding: 28px;
+      height: fit-content;
+    }
+    h1 { font-size: 1.5rem; margin-bottom: 6px; }
+    .subtitle { color: #8b949e; font-size: 0.9rem; margin-bottom: 24px; }
+    label { display: block; font-size: 0.85rem; color: #c9d1d9; margin-bottom: 6px; font-weight: 600; }
+    input, textarea, select {
+      width: 100%;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      color: #e6edf3;
+      padding: 12px;
+      font-size: 0.95rem;
+      margin-bottom: 16px;
+    }
+    textarea { resize: vertical; min-height: 100px; }
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: #58a6ff;
+    }
+    .row { display: flex; gap: 8px; align-items: flex-start; }
+    .row input { flex: 1; margin-bottom: 0; }
+    button {
+      background: #238636;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 18px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover { background: #2ea043; }
+    button:disabled { background: #30363d; color: #8b949e; cursor: not-allowed; }
+    .btn-secondary { background: #21262d; border: 1px solid #30363d; }
+    .btn-secondary:hover { background: #30363d; }
+    .btn-full { width: 100%; margin-top: 8px; }
+    .hint { font-size: 0.78rem; color: #8b949e; margin-top: 6px; margin-bottom: 20px; }
+    #status {
+      margin-top: 18px;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: none;
+      background: #0d1117;
+      border: 1px solid #30363d;
+    }
+    #status.error { border-color: #f85149; color: #ff7b72; }
+    #status.ok { border-color: #238636; color: #7ee787; }
+    .result { margin-top: 20px; display: none; }
+    video { width: 100%; border-radius: 8px; border: 1px solid #30363d; background: #000; }
+    .download-link {
+      display: inline-block;
+      margin-top: 10px;
+      color: #58a6ff;
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+    .download-link:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
+  <div class="container">
+    <h1>Gerador de Vídeos com IA</h1>
+    <p class="subtitle">Envie um prompt e gere um vídeo usando a API da fal.ai direto do navegador.</p>
 
-  <div class="caixa">
-    <h1>Gerador de Vídeos IA</h1>
+    <label for="apiKey">Sua chave FAL_KEY (salva apenas no seu navegador)</label>
+    <div class="row">
+      <input type="password" id="apiKey" placeholder="Cole sua chave da fal.ai aqui..." />
+      <button class="btn-secondary" id="saveKeyBtn" type="button">Salvar</button>
+    </div>
+    <p class="hint">A chave fica salva em <code>localStorage</code> e nunca é enviada para o GitHub.</p>
 
-    <input type="password" id="apiKey" placeholder="Cole sua chave fal.ai (FAL_KEY)">
-    <small>A chave fica salva apenas no seu navegador e não vai para o GitHub.</small>
+    <label for="model">Modelo de Vídeo</label>
+    <select id="model">
+      <option value="fal-ai/fast-svd">Fast SVD / Padrão Rápido (fal-ai/ltx-video)</option>
+      <option value="fal-ai/ltx-video" selected>LTX Video (Texto para Vídeo)</option>
+      <option value="fal-ai/minimax-video">MiniMax Video-01 (Alta qualidade)</option>
+    </select>
 
-    <input type="text" id="prompt" placeholder="Descreva o vídeo (ex: um gato astronauta em marte)">
-    <button id="gerarBtn" onclick="gerarVideo()">Gerar Vídeo</button>
+    <label for="prompt">Prompt do Vídeo (descreva em inglês para melhores resultados)</label>
+    <textarea id="prompt" placeholder="Ex: A futuristic city at sunset with flying cars, cinematic lighting, 4k"></textarea>
 
-    <p id="status"></p>
-    <video id="videoResult" controls autoplay loop></video>
+    <button class="btn-full" id="generateBtn" type="button">Gerar Vídeo</button>
+
+    <div id="status"></div>
+
+    <div class="result" id="resultBox">
+      <video id="videoPlayer" controls autoplay loop></video>
+      <a id="downloadLink" class="download-link" href="#" download="video-ia.mp4" target="_blank">Baixar vídeo (.mp4)</a>
+    </div>
   </div>
 
   <script>
-    // Recupera a chave se já tiver sido digitada antes
-    const keyInput = document.getElementById('apiKey');
-    keyInput.value = localStorage.getItem('fal_key_local') || '';
+    const apiKeyInput = document.getElementById("apiKey");
+    const saveKeyBtn = document.getElementById("saveKeyBtn");
+    const modelSelect = document.getElementById("model");
+    const promptInput = document.getElementById("prompt");
+    const generateBtn = document.getElementById("generateBtn");
+    const statusBox = document.getElementById("status");
+    const resultBox = document.getElementById("resultBox");
+    const videoPlayer = document.getElementById("videoPlayer");
+    const downloadLink = document.getElementById("downloadLink");
+
+    // Carrega chave salva
+    const savedKey = localStorage.getItem("FAL_KEY");
+    if (savedKey) apiKeyInput.value = savedKey;
+
+    saveKeyBtn.addEventListener("click", () => {
+      const key = apiKeyInput.value.trim();
+      if (!key) {
+        showStatus("Cole uma chave válida antes de salvar.", "error");
+        return;
+      }
+      localStorage.setItem("FAL_KEY", key);
+      showStatus("Chave salva localmente no seu navegador.", "ok");
+    });
+
+    function showStatus(msg, type = "") {
+      statusBox.style.display = "block";
+      statusBox.className = type;
+      statusBox.textContent = msg;
+    }
 
     async function gerarVideo() {
-      const apiKey = keyInput.value.trim();
-      const prompt = document.getElementById('prompt').value.trim();
-      const btn = document.getElementById('gerarBtn');
-      const status = document.getElementById('status');
-      const video = document.getElementById('videoResult');
+      const apiKey = (apiKeyInput.value.trim() || localStorage.getItem("FAL_KEY") || "");
+      const prompt = promptInput.value.trim();
+      const model = modelSelect.value;
 
-      if (!apiKey) return alert("Cole sua chave da fal.ai primeiro!");
-      if (!prompt) return alert("Digite o que você quer ver no vídeo!");
+      if (!apiKey) {
+        showStatus("Informe sua FAL_KEY antes de gerar.", "error");
+        return;
+      }
+      if (!prompt) {
+        showStatus("Escreva um prompt descrevendo o vídeo.", "error");
+        return;
+      }
 
-      localStorage.setItem('fal_key_local', apiKey);
-      btn.disabled = true;
-      status.innerText = "Enviando pedido para a fal.ai...";
-      video.style.display = "none";
+      generateBtn.disabled = true;
+      resultBox.style.display = "none";
+      showStatus("Enviando pedido para a IA...");
 
       try {
-        const endpoint = 'fal-ai/kling-video/v1/standard/text-to-video';
-
-        const submitRes = await fetch(`https://queue.fal.run/${endpoint}`, {
-          method: 'POST',
+        // 1. Envia para a fila da fal.ai
+        const submitRes = await fetch(`https://queue.fal.run/${model}`, {
+          method: "POST",
           headers: {
-            'Authorization': `Key ${apiKey}`,
-            'Content-Type': 'application/json'
+            "Authorization": `Key ${apiKey}`,
+            "Content-Type": "application/json"
           },
           body: JSON.stringify({ prompt })
         });
 
-        const submitted = await submitRes.json();
+        const submitData = await submitRes.json();
 
         if (!submitRes.ok) {
-          status.innerText = "Erro: " + (submitted.detail || submitted.message || "verifique sua chave e créditos.");
-          return;
+          throw new Error(submitData.detail || submitData.message || `Erro HTTP ${submitRes.status}`);
         }
 
-        const { status_url, response_url } = submitted;
-        if (!status_url || !response_url) {
-          const urlDireta = submitted.video?.url || submitted.data?.video?.url;
-          if (urlDireta) {
-            video.src = urlDireta;
-            video.style.display = "block";
-            status.innerText = "Vídeo pronto!";
-          } else {
-            status.innerText = "A API não retornou um vídeo.";
-          }
-          return;
-        }
+        const statusUrl = submitData.status_url;
+        const responseUrl = submitData.response_url;
 
-        status.innerText = "Gerando vídeo na fila... aguarde (pode levar de 1 a 2 minutos).";
+        showStatus("Vídeo na fila. Aguardando renderização...");
 
-        for (let i = 0; i < 30; i++) {
-          await new Promise(r => setTimeout(r, 5000));
-          const stRes = await fetch(status_url, {
-            headers: { 'Authorization': `Key ${apiKey}` }
+        // 2. Consulta status (polling)
+        while (true) {
+          await new Promise(r => setTimeout(r, 4000));
+
+          const pollRes = await fetch(statusUrl, {
+            headers: { "Authorization": `Key ${apiKey}` }
           });
-          const stData = await stRes.json();
+          const pollData = await pollRes.json();
 
-          if (stData.status === 'COMPLETED') {
-            const outRes = await fetch(response_url, {
-              headers: { 'Authorization': `Key ${apiKey}` }
-            });
-            const outData = await outRes.json();
-            const videoUrl = outData.video?.url || outData.data?.video?.url;
-
-            if (videoUrl) {
-              video.src = videoUrl;
-              video.style.display = "block";
-              status.innerText = "Vídeo pronto!";
-            } else {
-              status.innerText = "Concluiu, mas não veio URL de vídeo.";
-            }
-            return;
-          }
-
-          if (stData.status === 'FAILED') {
-            status.innerText = "A geração falhou na fal.ai.";
-            return;
+          if (pollData.status === "COMPLETED") {
+            break;
+          } else if (pollData.status === "FAILED") {
+            throw new Error("A geração do vídeo falhou na API.");
+          } else {
+            showStatus(`Processando vídeo... Status: ${pollData.status}`);
           }
         }
 
-        status.innerText = "Demorou demais na fila. Tente novamente.";
-      } catch (e) {
-        status.innerText = "Erro de conexão com a fal.ai (verifique se o navegador bloqueou CORS ou sua internet).";
+        // 3. Busca o resultado final
+        const finalRes = await fetch(responseUrl, {
+          headers: { "Authorization": `Key ${apiKey}` }
+        });
+        const finalData = await finalRes.json();
+        const videoUrl = finalData.video?.url;
+
+        if (!videoUrl) {
+          throw new Error("A API terminou, mas não retornou a URL do vídeo.");
+        }
+
+        videoPlayer.src = videoUrl;
+        downloadLink.href = videoUrl;
+        resultBox.style.display = "block";
+        showStatus("Vídeo gerado com sucesso!", "ok");
+
+      } catch (err) {
+        showStatus(`Erro: ${err.message}`, "error");
       } finally {
-        btn.disabled = false;
+        generateBtn.disabled = false;
       }
     }
+
+    generateBtn.addEventListener("click", gerarVideo);
   </script>
 </body>
 </html>

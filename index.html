@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Gerador de Vídeos com IA</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #121212; color: white; text-align: center; padding: 30px; }
+    .caixa { max-width: 650px; margin: auto; background: #1e1e1e; padding: 25px; border-radius: 12px; }
+    input, button { padding: 12px; font-size: 15px; border-radius: 8px; border: none; margin: 8px 0; }
+    input { width: 95%; background: #2c2c2c; color: white; }
+    button { width: 100%; background: #6200ee; color: white; cursor: pointer; font-weight: bold; }
+    button:disabled { background: #555; cursor: not-allowed; }
+    #status { margin-top: 15px; color: #bbb; font-size: 14px; }
+    video { margin-top: 20px; width: 100%; border-radius: 10px; display: none; }
+    small { color: #888; display: block; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+
+  <div class="caixa">
+    <h1>Gerador de Vídeos IA</h1>
+
+    <input type="password" id="apiKey" placeholder="Cole sua chave fal.ai (FAL_KEY)">
+    <small>A chave fica salva apenas no seu navegador e não vai para o GitHub.</small>
+
+    <input type="text" id="prompt" placeholder="Descreva o vídeo (ex: um gato astronauta em marte)">
+    <button id="gerarBtn" onclick="gerarVideo()">Gerar Vídeo</button>
+
+    <p id="status"></p>
+    <video id="videoResult" controls autoplay loop></video>
+  </div>
+
+  <script>
+    // Recupera a chave se já tiver sido digitada antes
+    const keyInput = document.getElementById('apiKey');
+    keyInput.value = localStorage.getItem('fal_key_local') || '';
+
+    async function gerarVideo() {
+      const apiKey = keyInput.value.trim();
+      const prompt = document.getElementById('prompt').value.trim();
+      const btn = document.getElementById('gerarBtn');
+      const status = document.getElementById('status');
+      const video = document.getElementById('videoResult');
+
+      if (!apiKey) return alert("Cole sua chave da fal.ai primeiro!");
+      if (!prompt) return alert("Digite o que você quer ver no vídeo!");
+
+      localStorage.setItem('fal_key_local', apiKey);
+      btn.disabled = true;
+      status.innerText = "Enviando pedido para a fal.ai...";
+      video.style.display = "none";
+
+      try {
+        const endpoint = 'fal-ai/kling-video/v1/standard/text-to-video';
+
+        const submitRes = await fetch(`https://queue.fal.run/${endpoint}`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Key ${apiKey}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ prompt })
+        });
+
+        const submitted = await submitRes.json();
+
+        if (!submitRes.ok) {
+          status.innerText = "Erro: " + (submitted.detail || submitted.message || "verifique sua chave e créditos.");
+          return;
+        }
+
+        const { status_url, response_url } = submitted;
+        if (!status_url || !response_url) {
+          const urlDireta = submitted.video?.url || submitted.data?.video?.url;
+          if (urlDireta) {
+            video.src = urlDireta;
+            video.style.display = "block";
+            status.innerText = "Vídeo pronto!";
+          } else {
+            status.innerText = "A API não retornou um vídeo.";
+          }
+          return;
+        }
+
+        status.innerText = "Gerando vídeo na fila... aguarde (pode levar de 1 a 2 minutos).";
+
+        for (let i = 0; i < 30; i++) {
+          await new Promise(r => setTimeout(r, 5000));
+          const stRes = await fetch(status_url, {
+            headers: { 'Authorization': `Key ${apiKey}` }
+          });
+          const stData = await stRes.json();
+
+          if (stData.status === 'COMPLETED') {
+            const outRes = await fetch(response_url, {
+              headers: { 'Authorization': `Key ${apiKey}` }
+            });
+            const outData = await outRes.json();
+            const videoUrl = outData.video?.url || outData.data?.video?.url;
+
+            if (videoUrl) {
+              video.src = videoUrl;
+              video.style.display = "block";
+              status.innerText = "Vídeo pronto!";
+            } else {
+              status.innerText = "Concluiu, mas não veio URL de vídeo.";
+            }
+            return;
+          }
+
+          if (stData.status === 'FAILED') {
+            status.innerText = "A geração falhou na fal.ai.";
+            return;
+          }
+        }
+
+        status.innerText = "Demorou demais na fila. Tente novamente.";
+      } catch (e) {
+        status.innerText = "Erro de conexão com a fal.ai (verifique se o navegador bloqueou CORS ou sua internet).";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
